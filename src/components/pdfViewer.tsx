@@ -139,7 +139,7 @@ export function PDFViewerAndUpload() {
               className="border rounded-md"
             >
               <p>
-                Your browser doesn't support PDF viewing.
+                Your browser doesn&apos;t support PDF viewing.
                 <a
                   href={URL.createObjectURL(selectedFile)}
                   download={selectedFile.name}
