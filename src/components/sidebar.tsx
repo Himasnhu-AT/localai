@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FileText, MessageSquare, Settings, Info } from "lucide-react";
+import ThemeSwitcher from "./themeSwitcher";
 
 const navItems = [
   { icon: MessageSquare, label: "Chat History", href: "#" },
@@ -24,6 +25,7 @@ export function Sidebar() {
               </Link>
             </li>
           ))}
+          <ThemeSwitcher />
         </ul>
       </nav>
     </aside>
