@@ -18,7 +18,12 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { invoke } from "@tauri-apps/api/tauri";
 
-export function Chat() {
+interface ChatProps {
+  selectedChat: number | null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function Chat({ selectedChat }: ChatProps) {
   const [selectedModel, setSelectedModel] = useState<string | undefined>(
     undefined,
   );
