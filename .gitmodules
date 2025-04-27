@@ -1,0 +1,6 @@
+[submodule "crates/duckduckgo_rs"]
+	path = crates/duckduckgo_rs
+	url = https://github.com/Himasnhu-AT/duckduckgo_rs
+[submodule "crates/ai_rs"]
+	path = crates/ai_rs
+	url = https://github.com/Himasnhu-AT/ai_rs

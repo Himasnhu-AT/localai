@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "cd src-tauri && cargo build --release",
     "dev": "tauri dev",
     "dev:frontend": "next dev --turbopack",
-    "build": "next build",
-    "build:frontend": "next build && cd src-tauri && cargo build --release",
+    "build": "next build:frontend && cd src-tauri && cargo build --release",
+    "build:frontend": "next build",
     "package": "tauri build",
     "start": "next start",
     "lint": "next lint && cd src-tauri && cargo clippy"
