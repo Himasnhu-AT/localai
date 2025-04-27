@@ -202,7 +202,7 @@ export function Chat({ selectedChat, setSelectedChat, onNewChat }: ChatProps) {
         });
         
         // Remove the user message if AI response failed
-        setChatMessages(chatMessages);
+        setChatMessages(previousMessages); // Use the stored state for rollback
       } finally {
         setIsLoading(false);
       }
