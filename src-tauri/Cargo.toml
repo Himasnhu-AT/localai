@@ -21,6 +21,8 @@ tauri = { version = "1.8.1", features = [] }
 sysinfo = "0.29.5"
 ai_rs = "0.0.1"
 # gpuinfo = "0.1.3"
+log = "0.4.20"
+chrono = "0.4.31"
 
 [features]
 # this feature is used for production builds or when `devPath` points to the filesystem and the built-in dev server is disabled.
