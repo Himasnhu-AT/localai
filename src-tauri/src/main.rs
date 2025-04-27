@@ -5,7 +5,7 @@ mod storage;
 mod system_stat;
 mod logging;
 
-use log::{error, info, warn};
+use log::info;
 
 fn main() {
     // Initialize the logger
@@ -25,7 +25,7 @@ fn main() {
             storage::get_chat_history,
             logging::get_application_logs, // Add the new command to get logs
         ])
-        .setup(|app| {
+        .setup(|_app| {
             info!("Application setup completed");
             Ok(())
         })
