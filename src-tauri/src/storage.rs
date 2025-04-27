@@ -123,21 +123,63 @@ pub fn get_chat_history(app: AppHandle) -> Result<Vec<ChatHistory>, String> {
 // Command to save a new chat
 #[command]
 pub fn save_chat(app: AppHandle, chat: Chat) -> Result<(), String> {
+    info!("Attempting to save chat with ID: {}", chat.id);
+    
     let chats_dir = get_chats_dir(&app);
+    info!("Using chats directory: {:?}", chats_dir);
+    
     let chat_path = chats_dir.join(format!("{}.json", chat.id));
+    info!("Full chat file path: {:?}", chat_path);
     
-    let json = serde_json::to_string(&chat)
-        .map_err(|e| format!("Failed to serialize chat: {}", e))?;
+    // Validate chat data
+    if chat.messages.is_empty() {
+        return Err("Cannot save chat with empty messages".to_string());
+    }
     
-    let mut file = OpenOptions::new()
+    let json = match serde_json::to_string_pretty(&chat) {
+        Ok(j) => j,
+        Err(e) => {
+            let error_msg = format!("Failed to serialize chat: {}", e);
+            info!("{}", error_msg);
+            return Err(error_msg);
+        }
+    };
+    
+    // Create parent directories if they don't exist
+    if let Some(parent) = chat_path.parent() {
+        if !parent.exists() {
+            info!("Creating parent directories: {:?}", parent);
+            if let Err(e) = fs::create_dir_all(parent) {
+                let error_msg = format!("Failed to create parent directories: {}", e);
+                info!("{}", error_msg);
+                return Err(error_msg);
+            }
+        }
+    }
+    
+    // Write the chat file
+    let file_result = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
-        .open(chat_path)
-        .map_err(|e| format!("Failed to open chat file for writing: {}", e))?;
+        .open(&chat_path);
+        
+    let mut file = match file_result {
+        Ok(f) => f,
+        Err(e) => {
+            let error_msg = format!("Failed to open chat file for writing: {}", e);
+            info!("{}", error_msg);
+            return Err(error_msg);
+        }
+    };
     
-    file.write_all(json.as_bytes())
-        .map_err(|e| format!("Failed to write chat: {}", e))?;
+    if let Err(e) = file.write_all(json.as_bytes()) {
+        let error_msg = format!("Failed to write chat data: {}", e);
+        info!("{}", error_msg);
+        return Err(error_msg);
+    }
+    
+    info!("Successfully wrote chat file to: {:?}", chat_path);
     
     // Update chat history
     let mut history = load_chat_history(&app);
@@ -145,20 +187,30 @@ pub fn save_chat(app: AppHandle, chat: Chat) -> Result<(), String> {
     // Check if this chat ID already exists in history
     if !history.iter().any(|h| h.id == chat.id) {
         // Add new entry if not found
+        info!("Adding new chat to history: {} ({})", chat.title, chat.id);
         history.push(ChatHistory::new(chat.title.clone(), chat.id.clone()));
-        save_chat_history(&app, &history)?;
     } else {
         // Update title if ID exists
+        info!("Updating existing chat in history: {} ({})", chat.title, chat.id);
         for h in history.iter_mut() {
             if h.id == chat.id {
                 h.title = chat.title.clone();
                 break;
             }
         }
-        save_chat_history(&app, &history)?;
     }
     
-    Ok(())
+    // Save the updated history
+    match save_chat_history(&app, &history) {
+        Ok(_) => {
+            info!("Successfully updated chat history");
+            Ok(())
+        },
+        Err(e) => {
+            info!("Failed to update chat history: {}", e);
+            Err(e)
+        }
+    }
 }
 
 // Command to load a specific chat by ID

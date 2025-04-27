@@ -57,6 +57,12 @@ export function Sidebar({
     }
   };
 
+  const handleChatClick = (chatId: string) => {
+    setSelectedChat(chatId);
+    // Navigate to the home page with the chat ID as a query parameter
+    router.push(`/?chat=${chatId}`);
+  };
+
   const handleDeleteChat = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     
@@ -105,13 +111,18 @@ export function Sidebar({
     }
   };
 
+  const handleNewChat = () => {
+    onNewChat();
+    router.push('/');
+  };
+
   return (
     <aside className="w-64 bg-background p-4 h-screen border-r border-border flex flex-col">
       <div className="mb-4">
         <Button 
           className="w-full justify-start" 
           variant="outline"
-          onClick={onNewChat}
+          onClick={handleNewChat}
         >
           <Plus className="w-4 h-4 mr-2" />
           New Chat
@@ -161,7 +172,7 @@ export function Sidebar({
                 </div>
               ) : (
                 <div
-                  onClick={() => setSelectedChat(chat.id)}
+                  onClick={() => handleChatClick(chat.id)}
                   className={`flex items-center justify-between p-2 rounded-md hover:bg-secondary cursor-pointer ${
                     selectedChat === chat.id ? "bg-secondary" : ""
                   }`}

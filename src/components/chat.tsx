@@ -158,21 +158,36 @@ export function Chat({ selectedChat, setSelectedChat, onNewChat }: ChatProps) {
         updated_at: now,
       };
       
-      console.log("Saving chat:", chat);
-      await invoke("save_chat", { chat });
+      console.log("Attempting to save chat:", chat);
       
-      if (!currentChatId) {
-        setCurrentChatId(chatId);
-        setSelectedChat(chatId); // Update the selected chat in parent component
+      try {
+        await invoke("save_chat", { chat });
+        console.log("Chat saved successfully with ID:", chatId);
+        
+        if (!currentChatId) {
+          setCurrentChatId(chatId);
+          setSelectedChat(chatId); // Update the selected chat in parent component
+        }
+        
+        return chatId;
+      } catch (error) {
+        // More detailed error logging
+        console.error("Failed to save chat:", error);
+        
+        // Try to get more information about why saving failed
+        toast({
+          variant: "destructive",
+          title: "Error saving chat",
+          description: typeof error === 'string' ? error : "Unknown error occurred while saving chat",
+        });
+        return null;
       }
-      
-      return chatId;
     } catch (error) {
-      console.error("Error saving chat:", error);
+      console.error("Error in saveChat function:", error);
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to save chat",
+        description: "Failed to prepare chat data for saving",
       });
       return null;
     }

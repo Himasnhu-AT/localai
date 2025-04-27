@@ -4,7 +4,8 @@ import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/toaster";
 import { Sidebar } from "@/components/sidebar";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,9 +27,19 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const searchParams = useSearchParams();
+  const chatIdFromUrl = searchParams.get("chat");
+  
   const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
-  const [selectedChat, setSelectedChat] = useState<string | null>(null);
+  const [selectedChat, setSelectedChat] = useState<string | null>(chatIdFromUrl);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  
+  // Update selectedChat when URL changes
+  useEffect(() => {
+    if (chatIdFromUrl) {
+      setSelectedChat(chatIdFromUrl);
+    }
+  }, [chatIdFromUrl]);
   
   const handleNewChat = () => {
     setSelectedChat(null);

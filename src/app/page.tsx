@@ -1,9 +1,19 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Chat } from "@/components/chat";
+import { useSearchParams } from "next/navigation";
 
 export default function Home() {
-  const [selectedChat, setSelectedChat] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const chatIdFromUrl = searchParams.get("chat");
+  const [selectedChat, setSelectedChat] = useState<string | null>(chatIdFromUrl);
+
+  // Update selectedChat when the URL parameter changes
+  useEffect(() => {
+    if (chatIdFromUrl) {
+      setSelectedChat(chatIdFromUrl);
+    }
+  }, [chatIdFromUrl]);
 
   const handleNewChat = () => {
     setSelectedChat(null);
