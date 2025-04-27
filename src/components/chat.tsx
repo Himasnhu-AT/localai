@@ -134,65 +134,6 @@ export function Chat({ selectedChat, setSelectedChat, onNewChat }: ChatProps) {
     }
   };
 
-  // Save the current chat
-  const saveChat = async () => {
-    try {
-      const chatId = currentChatId || uuidv4();
-      const now = Date.now();
-      
-      let createdAt = now;
-      if (currentChatId) {
-        try {
-          const existingChat = await invoke<Chat>("load_chat", { id: chatId });
-          createdAt = existingChat.created_at;
-        } catch (e) {
-          console.log("No existing chat found, using current timestamp for created_at");
-        }
-      }
-      
-      const chat: Chat = {
-        id: chatId,
-        title: chatTitle,
-        messages: chatMessages,
-        created_at: createdAt,
-        updated_at: now,
-      };
-      
-      console.log("Attempting to save chat:", chat);
-      
-      try {
-        await invoke("save_chat", { chat });
-        console.log("Chat saved successfully with ID:", chatId);
-        
-        if (!currentChatId) {
-          setCurrentChatId(chatId);
-          setSelectedChat(chatId); // Update the selected chat in parent component
-        }
-        
-        return chatId;
-      } catch (error) {
-        // More detailed error logging
-        console.error("Failed to save chat:", error);
-        
-        // Try to get more information about why saving failed
-        toast({
-          variant: "destructive",
-          title: "Error saving chat",
-          description: typeof error === 'string' ? error : "Unknown error occurred while saving chat",
-        });
-        return null;
-      }
-    } catch (error) {
-      console.error("Error in saveChat function:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to prepare chat data for saving",
-      });
-      return null;
-    }
-  };
-
   // Generate the first message's content as the title
   const generateTitle = (message: string): string => {
     // Limit title to first 30 chars of first line
@@ -212,38 +153,46 @@ export function Chat({ selectedChat, setSelectedChat, onNewChat }: ChatProps) {
     }
 
     if (chatInput.trim()) {
-      const userMessage = { role: "user" as const, content: chatInput };
+      // Store input before clearing
+      const userInputText = chatInput;
+      
+      // Add user message to UI immediately for responsiveness
+      const userMessage = { role: "user" as const, content: userInputText };
       const updatedMessages = [...chatMessages, userMessage];
       setChatMessages(updatedMessages);
+      
+      // Clear input and set loading state
       setChatInput("");
       setIsLoading(true);
       
-      // If this is the first user message, set the title
-      if (!currentChatId) {
-        const newTitle = generateTitle(chatInput);
-        setChatTitle(newTitle);
-      }
-
       try {
-        // Generate response from AI
-        console.log("Sending to Ollama, model:", selectedModel, "prompt:", chatInput);
-        const response = await invoke<string>("generate_response_ollama", {
+        // Generate response from AI using the backend that now handles chat saving
+        console.log("Sending to Ollama, model:", selectedModel, "prompt:", userInputText);
+        const responseJson = await invoke<string>("generate_response_ollama", {
           model: selectedModel,
-          prompt: chatInput,
-          agent: selectedAgent
+          prompt: userInputText,
+          agent: selectedAgent,
+          chat_id: currentChatId,
+          chat_title: chatTitle
         });
         
-        console.log("Received response:", response);
-
-        // Update chat with the AI response
-        const aiMessage = { role: "assistant" as const, content: response };
-        const finalMessages = [...updatedMessages, aiMessage];
+        // Parse the response JSON
+        console.log("Received response JSON:", responseJson);
+        const responseData = JSON.parse(responseJson);
+        console.log("Parsed response data:", responseData);
         
-        console.log("Updating messages with:", finalMessages);
+        // Update UI with AI response
+        const aiMessage = { role: "assistant" as const, content: responseData.response };
+        const finalMessages = [...updatedMessages, aiMessage];
         setChatMessages(finalMessages);
         
-        // Save the chat
-        await saveChat();
+        // If this is a new chat, we need to set the ID from the response
+        if (!currentChatId) {
+          console.log("Setting new chat ID:", responseData.id);
+          setCurrentChatId(responseData.id);
+          setSelectedChat(responseData.id);
+          setChatTitle(responseData.title);
+        }
       } catch (error) {
         console.error("Error generating response:", error);
         toast({
@@ -251,6 +200,9 @@ export function Chat({ selectedChat, setSelectedChat, onNewChat }: ChatProps) {
           title: "ERROR",
           description: "Failed to generate response",
         });
+        
+        // Remove the user message if AI response failed
+        setChatMessages(chatMessages);
       } finally {
         setIsLoading(false);
       }
@@ -273,13 +225,15 @@ export function Chat({ selectedChat, setSelectedChat, onNewChat }: ChatProps) {
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-medium">{chatTitle}</h2>
           
-          <Button
-            variant="outline"
-            onClick={createNewChat}
-            className="ml-2"
-          >
-            New Chat
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={createNewChat}
+              className="ml-2"
+            >
+              New Chat
+            </Button>
+          </div>
         </div>
         
         {/* Agent Type and Model Selectors */}

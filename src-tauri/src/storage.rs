@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use tauri::{api::path::app_data_dir, command, AppHandle, Config, Manager};
-use log::info;
+use tauri::{api::path::app_data_dir, command, AppHandle};
+use log::{info, error};
 
 /*
 * Chat history entry containing title and id of the chat
@@ -23,7 +23,7 @@ impl ChatHistory {
 /*
 * Chat message format
 */
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Debug)]  // Added Debug trait
 pub struct ChatMessage {
     pub role: String, // "user" or "assistant"
     pub content: String,
@@ -32,7 +32,7 @@ pub struct ChatMessage {
 /*
 * Full chat including messages and metadata
 */
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]  // Added Clone trait
 pub struct Chat {
     pub id: String,
     pub title: String,
@@ -43,32 +43,68 @@ pub struct Chat {
 
 // Get chats directory path
 fn get_chats_dir(app: &AppHandle) -> PathBuf {
-    let app_dir = app_data_dir(&app.config())
-        .expect("Failed to get app data directory");
+    let app_dir = match app_data_dir(&app.config()) {
+        Some(path) => {
+            info!("App data directory: {:?}", path);
+            path
+        },
+        None => {
+            error!("Failed to get app data directory");
+            panic!("Failed to get app data directory");
+        }
+    };
     
-    let chats_dir = app_dir.join("com.synthailabs.localai").join("chats");
+    // Create the directory structure differently
+    let app_subdir = app_dir.join("chats");
+    
+    // Print the full path we're trying to create
+    info!("Attempting to create directory at: {:?}", app_subdir);
     
     // Create directory if it doesn't exist
-    if !chats_dir.exists() {
-        fs::create_dir_all(&chats_dir).expect("Failed to create chats directory");
+    if !app_subdir.exists() {
+        info!("Creating chats directory as it doesn't exist");
+        match fs::create_dir_all(&app_subdir) {
+            Ok(_) => info!("Successfully created chats directory"),
+            Err(e) => {
+                error!("Failed to create chats directory: {:?}", e);
+                panic!("Failed to create chats directory: {:?}", e);
+            }
+        };
+    } else {
+        info!("Chats directory already exists");
     }
     
-    chats_dir
+    app_subdir
 }
 
 // Get chat history database file path
 fn get_chat_history_path(app: &AppHandle) -> PathBuf {
-    let app_dir = app_data_dir(&app.config())
-        .expect("Failed to get app data directory");
+    let app_dir = match app_data_dir(&app.config()) {
+        Some(path) => {
+            info!("App data directory for history: {:?}", path);
+            path
+        },
+        None => {
+            error!("Failed to get app data directory for history");
+            panic!("Failed to get app data directory for history");
+        }
+    };
     
-    let history_dir = app_dir.join("com.synthailabs.localai");
+    // Put the history file directly in the app directory
+    let history_file = app_dir.join("chat_history.json");
+    info!("History file path: {:?}", history_file);
     
-    // Create directory if it doesn't exist
-    if !history_dir.exists() {
-        fs::create_dir_all(&history_dir).expect("Failed to create history directory");
+    // Create parent dir if needed
+    if let Some(parent) = history_file.parent() {
+        if !parent.exists() {
+            match fs::create_dir_all(parent) {
+                Ok(_) => info!("Created parent directory for history file"),
+                Err(e) => error!("Failed to create parent directory: {:?}", e)
+            }
+        }
     }
     
-    history_dir.join("chat_history.json")
+    history_file
 }
 
 // Load chat history from disk
@@ -133,14 +169,20 @@ pub fn save_chat(app: AppHandle, chat: Chat) -> Result<(), String> {
     
     // Validate chat data
     if chat.messages.is_empty() {
+        error!("Cannot save chat with empty messages");
         return Err("Cannot save chat with empty messages".to_string());
     }
     
+    info!("Chat data to save: {:?}", chat);
+    
     let json = match serde_json::to_string_pretty(&chat) {
-        Ok(j) => j,
+        Ok(j) => {
+            info!("Successfully serialized chat to JSON");
+            j
+        },
         Err(e) => {
             let error_msg = format!("Failed to serialize chat: {}", e);
-            info!("{}", error_msg);
+            error!("{}", error_msg);
             return Err(error_msg);
         }
     };
@@ -151,7 +193,7 @@ pub fn save_chat(app: AppHandle, chat: Chat) -> Result<(), String> {
             info!("Creating parent directories: {:?}", parent);
             if let Err(e) = fs::create_dir_all(parent) {
                 let error_msg = format!("Failed to create parent directories: {}", e);
-                info!("{}", error_msg);
+                error!("{}", error_msg);
                 return Err(error_msg);
             }
         }
@@ -165,24 +207,37 @@ pub fn save_chat(app: AppHandle, chat: Chat) -> Result<(), String> {
         .open(&chat_path);
         
     let mut file = match file_result {
-        Ok(f) => f,
+        Ok(f) => {
+            info!("Successfully opened file for writing");
+            f
+        },
         Err(e) => {
             let error_msg = format!("Failed to open chat file for writing: {}", e);
-            info!("{}", error_msg);
+            error!("{}", error_msg);
             return Err(error_msg);
         }
     };
     
     if let Err(e) = file.write_all(json.as_bytes()) {
         let error_msg = format!("Failed to write chat data: {}", e);
-        info!("{}", error_msg);
+        error!("{}", error_msg);
         return Err(error_msg);
     }
     
     info!("Successfully wrote chat file to: {:?}", chat_path);
     
+    // Verify file was actually created
+    if !chat_path.exists() {
+        let error_msg = format!("Chat file was not created at: {:?}", chat_path);
+        error!("{}", error_msg);
+        return Err(error_msg);
+    }
+    
+    info!("Verified chat file exists after writing");
+    
     // Update chat history
     let mut history = load_chat_history(&app);
+    info!("Current chat history has {} entries", history.len());
     
     // Check if this chat ID already exists in history
     if !history.iter().any(|h| h.id == chat.id) {
@@ -207,7 +262,7 @@ pub fn save_chat(app: AppHandle, chat: Chat) -> Result<(), String> {
             Ok(())
         },
         Err(e) => {
-            info!("Failed to update chat history: {}", e);
+            error!("Failed to update chat history: {}", e);
             Err(e)
         }
     }
