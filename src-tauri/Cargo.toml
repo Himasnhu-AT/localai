@@ -24,6 +24,7 @@ ai_rs = "0.0.1"
 log = "0.4.20"
 chrono = "0.4.31"
 libc = "0.2.147"  # Added for disk space checking
+rand = "0.8.5"    # Added for ID generation
 
 [features]
 # this feature is used for production builds or when `devPath` points to the filesystem and the built-in dev server is disabled.

@@ -1,34 +1,37 @@
 "use client";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Menu } from "lucide-react";
+import { useState, useEffect } from "react";
 import { Chat } from "@/components/chat";
+import { useSearchParams } from "next/navigation";
 
 export default function Home() {
-  const [selectedChat, setSelectedChat] = useState<number | null>(null);
+  const searchParams = useSearchParams();
+  const chatIdFromUrl = searchParams.get("chat");
+  const [selectedChat, setSelectedChat] = useState<string | null>(chatIdFromUrl);
+
+  // Update selectedChat when the URL parameter changes
+  useEffect(() => {
+    if (chatIdFromUrl) {
+      setSelectedChat(chatIdFromUrl);
+    }
+  }, [chatIdFromUrl]);
+
+  const handleNewChat = () => {
+    setSelectedChat(null);
+  };
 
   return (
-    <>
-      <header className="flex flex-col md:flex-row items-center justify-between p-4 border-b border-border">
-        <div className="flex items-center mb-4 md:mb-0">
-          <h1 className="text-2xl font-bold">
-            {selectedChat ? `Chat ID: ${selectedChat}` : `Chat History`}
-          </h1>
-        </div>
+    <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <header className="flex items-center justify-between p-4 border-b border-border">
+        <h1 className="text-xl font-semibold">LocalAI Chat</h1>
       </header>
-      <main className="p-6">
-        {selectedChat ? (
-          <Chat selectedChat={selectedChat} />
-        ) : (
-          <div className="text-center p-8">
-            <h2 className="text-xl font-semibold mb-2">No chat selected</h2>
-            <p className="text-muted-foreground mb-4">Select a chat from the sidebar or start a new conversation</p>
-            <Button onClick={() => setSelectedChat(Date.now())}>
-              Start New Chat
-            </Button>
-          </div>
-        )}
+
+      <main className="flex-1 p-4 overflow-auto">
+        <Chat 
+          selectedChat={selectedChat} 
+          setSelectedChat={setSelectedChat}
+          onNewChat={handleNewChat}
+        />
       </main>
-    </>
+    </div>
   );
 }

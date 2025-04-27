@@ -21,9 +21,13 @@ fn main() {
             ai_ollama::ollama_models_present,
             ai_ollama::ollama_model_info,
             ai_ollama::generate_response_ollama,
-            system_stat::get_system_info, // Uncommented system stats
+            system_stat::get_system_info,
             storage::get_chat_history,
-            logging::get_application_logs, // Add the new command to get logs
+            storage::save_chat,
+            storage::load_chat,
+            storage::update_chat_title,
+            storage::delete_chat,
+            logging::get_application_logs,
         ])
         .setup(|_app| {
             info!("Application setup completed");

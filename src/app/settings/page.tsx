@@ -26,6 +26,7 @@ export default function SettingsPage() {
     cpu: { usage: 0 },
     disk: { total: 0, used: 0 },
   });
+  const [debugInfo, setDebugInfo] = useState<string>("");
 
   // Fetch settings on page load
   useEffect(() => {
@@ -106,6 +107,50 @@ export default function SettingsPage() {
     const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const checkChatStorage = async () => {
+    try {
+      // Generate a test chat
+      const testChat = {
+        id: "test-storage-" + Date.now(),
+        title: "Storage Test",
+        messages: [
+          { role: "assistant", content: "This is a test message for storage debugging" }
+        ],
+        created_at: Date.now(),
+        updated_at: Date.now()
+      };
+      
+      // Try to save it
+      await invoke("save_chat", { chat: testChat });
+      
+      // Try to load it back
+      const loadedChat = await invoke("load_chat", { id: testChat.id });
+      
+      // Get chat history
+      const history = await invoke("get_chat_history");
+      
+      setDebugInfo(
+        `Test chat saved and loaded successfully!
+         Chat ID: ${testChat.id}
+         Chat history contains ${JSON.stringify(history, null, 2)} entries
+         Loaded chat: ${JSON.stringify(loadedChat, null, 2)}`
+      );
+      
+      toast({
+        title: "Storage Test Successful",
+        description: "Chat was successfully saved and loaded",
+      });
+    } catch (error) {
+      console.error("Storage test failed:", error);
+      setDebugInfo(`Storage test failed: ${JSON.stringify(error)}`);
+      toast({
+        variant: "destructive",
+        title: "Storage Test Failed",
+        description: typeof error === 'string' ? error : "Unknown error occurred",
+      });
+    }
   };
 
   return (
@@ -218,6 +263,20 @@ export default function SettingsPage() {
         <Button onClick={saveSettings} disabled={isLoading}>
           {isLoading ? "Saving..." : "Save Settings"}
         </Button>
+      </div>
+
+      <div className="mt-8 space-y-8">
+        <div className="space-y-4">
+          <h2 className="text-xl font-medium">Storage Debugging</h2>
+          <Button onClick={checkChatStorage}>Test Chat Storage</Button>
+          
+          {debugInfo && (
+            <div className="mt-4 p-4 bg-muted rounded-md">
+              <h3 className="font-medium mb-2">Debug Information:</h3>
+              <pre className="whitespace-pre-wrap text-sm">{debugInfo}</pre>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

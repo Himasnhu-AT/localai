@@ -4,7 +4,8 @@ import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/toaster";
 import { Sidebar } from "@/components/sidebar";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,14 +17,33 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+interface ChatHistoryItem {
+  title: string;
+  id: string;
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [chatHistory, setChatHistory] = useState<{ title: string; id: number }[]>([]);
-  const [selectedChat, setSelectedChat] = useState<number | null>(null);
+  const searchParams = useSearchParams();
+  const chatIdFromUrl = searchParams.get("chat");
+  
+  const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
+  const [selectedChat, setSelectedChat] = useState<string | null>(chatIdFromUrl);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  
+  // Update selectedChat when URL changes
+  useEffect(() => {
+    if (chatIdFromUrl) {
+      setSelectedChat(chatIdFromUrl);
+    }
+  }, [chatIdFromUrl]);
+  
+  const handleNewChat = () => {
+    setSelectedChat(null);
+  };
   
   return (
     <html lang="en">
@@ -38,6 +58,7 @@ export default function RootLayout({
                 setSelectedChat={setSelectedChat}
                 chatHistory={chatHistory}
                 setChatHistory={setChatHistory}
+                onNewChat={handleNewChat}
               />
             </div>
             <div className="flex-1">
