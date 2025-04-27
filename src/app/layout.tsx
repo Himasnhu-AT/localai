@@ -16,14 +16,23 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+interface ChatHistoryItem {
+  title: string;
+  id: string;
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [chatHistory, setChatHistory] = useState<{ title: string; id: number }[]>([]);
-  const [selectedChat, setSelectedChat] = useState<number | null>(null);
+  const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
+  const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  
+  const handleNewChat = () => {
+    setSelectedChat(null);
+  };
   
   return (
     <html lang="en">
@@ -38,6 +47,7 @@ export default function RootLayout({
                 setSelectedChat={setSelectedChat}
                 chatHistory={chatHistory}
                 setChatHistory={setChatHistory}
+                onNewChat={handleNewChat}
               />
             </div>
             <div className="flex-1">
