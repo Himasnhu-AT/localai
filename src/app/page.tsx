@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import { Sidebar } from "@/components/sidebar";
 import { Chat } from "@/components/chat";
-import { PDFViewerAndUpload } from "@/components/pdfViewer";
 
 export default function Home() {
   const [chatHistory, setChatHistory] = useState<
@@ -17,12 +16,7 @@ export default function Home() {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <div className={`${sidebarOpen ? "block" : "hidden"} md:block`}>
-        <Sidebar
-          selectedChat={selectedChat}
-          setSelectedChat={setSelectedChat}
-          chatHistory={chatHistory}
-          setChatHistory={setChatHistory}
-        />
+        
       </div>
       <div className="flex-1">
         <header className="flex flex-col md:flex-row items-center justify-between p-4 border-b border-border">
@@ -42,23 +36,30 @@ export default function Home() {
         </header>
         <main className="p-6">
           {selectedChat ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <PDFViewerAndUpload />
-              <Chat selectedChat={selectedChat} />
-            </div>
+            <Chat selectedChat={selectedChat} />
           ) : (
             <div className="space-y-2">
-              {chatHistory.map((chat) => (
-                <button
-                  key={chat.id}
-                  onClick={() => setSelectedChat(chat.id)}
-                  className={`flex items-center space-x-2 text-muted-foreground hover:text-primary p-2 rounded-md hover:bg-secondary ${
-                    selectedChat === chat.id ? "bg-secondary" : ""
-                  }`}
-                >
-                  <span>{chat.title}</span>
-                </button>
-              ))}
+              {chatHistory.length > 0 ? (
+                chatHistory.map((chat) => (
+                  <button
+                    key={chat.id}
+                    onClick={() => setSelectedChat(chat.id)}
+                    className={`flex items-center space-x-2 text-muted-foreground hover:text-primary p-2 rounded-md hover:bg-secondary ${
+                      selectedChat === chat.id ? "bg-secondary" : ""
+                    }`}
+                  >
+                    <span>{chat.title}</span>
+                  </button>
+                ))
+              ) : (
+                <div className="text-center p-8">
+                  <h2 className="text-xl font-semibold mb-2">No chat history yet</h2>
+                  <p className="text-muted-foreground mb-4">Start a new chat to get assistance from AI</p>
+                  <Button onClick={() => setSelectedChat(Date.now())}>
+                    Start New Chat
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </main>

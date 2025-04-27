@@ -1,11 +1,10 @@
 "use client";
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent } from "@/components/ui/card";
-import { Send, Loader } from "lucide-react";
+import { Send, Loader, FileText } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,16 +16,26 @@ import {
 } from "./ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
 import { invoke } from "@tauri-apps/api/tauri";
+import PDFViewerAndUpload from "./pdfViewer";
 
 interface ChatProps {
   selectedChat: number | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// Agent types
+const AGENT_TYPES = [
+  { id: "default", label: "Default AI" },
+  { id: "deepResearch", label: "Deep Research" },
+  { id: "shopping", label: "Shopping" },
+  { id: "search", label: "Search" },
+  { id: "documentSearch", label: "Document Search" },
+];
+
 export function Chat({ selectedChat }: ChatProps) {
   const [selectedModel, setSelectedModel] = useState<string | undefined>(
     undefined,
   );
+  const [selectedAgent, setSelectedAgent] = useState("default");
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<
     { role: "user" | "assistant"; content: string }[]
@@ -34,6 +43,7 @@ export function Chat({ selectedChat }: ChatProps) {
   const [models, setModels] = useState<string[]>([]);
   const [ollamaActive, setOllamaActive] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [showDocuments, setShowDocuments] = useState<boolean>(false);
 
   useEffect(() => {
     // Check if Ollama is active
@@ -48,7 +58,6 @@ export function Chat({ selectedChat }: ChatProps) {
         console.error("Error checking Ollama status:", error);
         setOllamaActive(false);
       });
-
     // Fetch models from Ollama
     invoke("ollama_models_present")
       .then((response: unknown) => {
@@ -77,9 +86,12 @@ export function Chat({ selectedChat }: ChatProps) {
     if (chatInput.trim()) {
       setChatHistory((prev) => [...prev, { role: "user", content: chatInput }]);
       setIsLoading(true);
+      
+      // Add agent type to the parameters
       invoke("generate_response_ollama", {
         model: selectedModel,
         prompt: chatInput,
+        agent: selectedAgent
       })
         .then((response: unknown) => {
           if (typeof response === "string") {
@@ -111,26 +123,28 @@ export function Chat({ selectedChat }: ChatProps) {
   return (
     <Card className="h-full flex flex-col">
       <CardContent className="flex flex-col h-full p-4">
-        <ScrollArea className="flex-grow mb-4">
-          {chatHistory.map((message, index) => (
-            <div
-              key={index}
-              className={`mb-4 flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-[80%] p-3 rounded-lg ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
-              >
-                <p className="text-sm">{message.content}</p>
-              </div>
-            </div>
-          ))}
-          {isLoading && (
-            <div className="flex justify-center items-center">
-              <Loader className="animate-spin h-6 w-6 text-gray-500" />
-            </div>
-          )}
-        </ScrollArea>
-        <div className="flex items-center space-x-3">
+        {/* Agent Type Selector */}
+        <div className="flex justify-between items-center mb-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                Agent: {AGENT_TYPES.find(a => a.id === selectedAgent)?.label || "Default AI"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Select Agent</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup value={selectedAgent} onValueChange={setSelectedAgent}>
+                {AGENT_TYPES.map((agent) => (
+                  <DropdownMenuRadioItem key={agent.id} value={agent.id}>
+                    {agent.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
+          {/* Model Selector */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
@@ -152,13 +166,54 @@ export function Chat({ selectedChat }: ChatProps) {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-
+          
+          {/* Document toggle */}
+          <Button 
+            variant={showDocuments ? "secondary" : "outline"} 
+            onClick={() => setShowDocuments(!showDocuments)}
+            className="flex items-center gap-2"
+          >
+            <FileText className="h-4 w-4" />
+            {showDocuments ? "Hide Documents" : "Show Documents"}
+          </Button>
+        </div>
+        
+        {/* Document uploader (conditionally shown) */}
+        {showDocuments && (
+          <div className="mb-4">
+            <PDFViewerAndUpload />
+          </div>
+        )}
+        
+        {/* Chat messages */}
+        <ScrollArea className="flex-grow mb-4">
+          {chatHistory.map((message, index) => (
+            <div
+              key={index}
+              className={`mb-4 flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`max-w-[80%] p-3 rounded-lg ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
+              >
+                <p className="text-sm">{message.content}</p>
+              </div>
+            </div>
+          ))}
+          {isLoading && (
+            <div className="flex justify-center items-center">
+              <Loader className="animate-spin h-6 w-6 text-gray-500" />
+            </div>
+          )}
+        </ScrollArea>
+        
+        {/* Input area */}
+        <div className="flex items-center space-x-2">
           <Input
             type="text"
             placeholder="Type your message..."
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            className="flex-grow mr-2"
+            className="flex-grow"
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
           />
           <Button onClick={handleSend} size="icon" disabled={isLoading}>
@@ -169,6 +224,7 @@ export function Chat({ selectedChat }: ChatProps) {
             )}
           </Button>
         </div>
+        
         {!ollamaActive && (
           <div className="text-red-500 mt-2">
             Ollama service is not active. Please check the service status.

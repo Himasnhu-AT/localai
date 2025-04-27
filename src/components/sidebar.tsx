@@ -3,12 +3,13 @@ import { FileText, MessageSquare, Settings, Info } from "lucide-react";
 import ThemeSwitcher from "./themeSwitcher";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/tauri";
+import { usePathname } from "next/navigation";
 
 const navItems = [
-  { icon: MessageSquare, label: "Chat History", href: "#" },
-  { icon: FileText, label: "Logs", href: "#" },
-  { icon: Settings, label: "Settings", href: "#" },
-  { icon: Info, label: "About", href: "#" },
+  { icon: MessageSquare, label: "Chat", href: "/" },
+  { icon: FileText, label: "Logs", href: "/logs" },
+  { icon: Settings, label: "Settings", href: "/settings" },
+  { icon: Info, label: "About", href: "/about" },
 ];
 
 interface SidebarProps {
@@ -24,13 +25,14 @@ export function Sidebar({
   chatHistory,
   setChatHistory,
 }: SidebarProps) {
+  const pathname = usePathname();
+
   useEffect(() => {
     const fetchChatHistory = async () => {
       const chatsJson = await invoke<string>("get_chat_history");
       const chats = JSON.parse(chatsJson) as { title: string; id: number }[];
       setChatHistory(chats);
     };
-
     fetchChatHistory();
   }, [setChatHistory]);
 
@@ -42,7 +44,11 @@ export function Sidebar({
             <li key={item.label}>
               <Link
                 href={item.href}
-                className="flex items-center space-x-2 text-muted-foreground hover:text-primary p-2 rounded-md hover:bg-secondary"
+                className={`flex items-center space-x-2 p-2 rounded-md hover:bg-secondary ${
+                  pathname === item.href 
+                    ? "text-primary bg-secondary" 
+                    : "text-muted-foreground hover:text-primary"
+                }`}
               >
                 <item.icon className="w-5 h-5" />
                 <span>{item.label}</span>
